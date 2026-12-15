@@ -18,7 +18,7 @@ const I18N = {
     descPlaceholder: '項目說明', amtPlaceholder: '$0',
     dateHint: '格式：DD/MM/YYYY（澳洲格式）',
     catFood: '🛒 伙食', catTransport: '🚗 交通', catKids: '🧸 小孩', catHealth: '💊 醫療', catMisc: '📦 其他',
-    addEntryBtn: '＋ 記帳',
+    addEntryBtn: '＋ 記帳', updateEntryBtn: '✓ 更新', cancelEditBtn: '取消編輯', editExpenseTitle: '編輯支出',
     weekDetail: '本週明細', noEntries: '本週還沒有記帳記錄 🌟',
     extraDepositTitle: '💵 本週額外進帳',
     extraDepositNote: '入帳後填實際金額，可選平攤兩週、以及進可花費或進儲蓄',
@@ -46,6 +46,10 @@ const I18N = {
     exportBtn: '匯出備份檔', importBtn: '匯入備份檔',
     importConfirm: '匯入將覆蓋目前所有資料，確定繼續？', importInvalid: '檔案格式不正確，無法匯入。',
     newVersionAvailable: '🎉 有新版本可用', updateNowBtn: '立即更新',
+    storageUnavailableWarning: '⚠️ 瀏覽器儲存空間無法寫入，資料目前沒有被儲存！請立即匯出備份，並檢查是否為無痕模式或儲存空間已滿。',
+    storageWarningDismiss: '我知道了',
+    backupReminderText: '💾 好一段時間沒有匯出備份了，建議定期備份以避免清除瀏覽器資料或換裝置時遺失',
+    backupReminderBtn: '知道了，稍後提醒',
     // Savings Goals
     totalSaved: '累積已存', autoWeeklySavings: '每週自動存款',
     thisWeekVarIncome: '本週浮動收入（已存）', thisWeekSaved: '本週實際存入',
@@ -54,7 +58,7 @@ const I18N = {
     stillNeeded: '距離目標還差', goalComplete: '目標達成！',
     weeksToGo: '週可達成', monthsToGo: '個月可達成', yearsToGo: '年可達成',
     setWeeklyBudgetFirst: '先設定固定支出以估算速度',
-    autoAccumulateLabel: '自動累積實際存款', autoAccumulateSub: '每週儲蓄目標＋沒花完的結餘',
+    autoAccumulateLabel: '自動累積實際存款', autoAccumulateSub: '每週儲蓄目標＋沒花完的結餘（同時只能有一個目標開啟，開啟這個會自動關閉其他）',
     goalNamePlaceholder: '目標名稱',
     confirmDeleteGoal: '確認刪除此儲蓄目標？',
     depositSavingsLabel: '💰 存入儲蓄', alreadySweptNote: '💰 本週已存入儲蓄',
@@ -99,7 +103,7 @@ const I18N = {
     descPlaceholder: 'Item description', amtPlaceholder: '$0',
     dateHint: 'Format: DD/MM/YYYY (Australian)',
     catFood: '🛒 Food', catTransport: '🚗 Transport', catKids: '🧸 Kids', catHealth: '💊 Health', catMisc: '📦 Other',
-    addEntryBtn: '＋ Add',
+    addEntryBtn: '＋ Add', updateEntryBtn: '✓ Update', cancelEditBtn: 'Cancel edit', editExpenseTitle: 'Edit Expense',
     weekDetail: 'This Week\'s Details', noEntries: 'No entries yet this week 🌟',
     extraDepositTitle: '💵 Extra Money In This Week',
     extraDepositNote: 'Enter actual amount received. Choose to spread over 2 weeks, and whether it goes to spending or savings.',
@@ -127,6 +131,10 @@ const I18N = {
     exportBtn: 'Export backup', importBtn: 'Import backup',
     importConfirm: 'Importing will overwrite all current data. Continue?', importInvalid: 'Invalid file format — cannot import.',
     newVersionAvailable: '🎉 New version available', updateNowBtn: 'Update Now',
+    storageUnavailableWarning: '⚠️ Your browser can\'t save data right now — nothing is being stored! Export a backup immediately and check whether you\'re in private browsing or out of storage space.',
+    storageWarningDismiss: 'Got it',
+    backupReminderText: '💾 It\'s been a while since your last backup — export regularly so you don\'t lose data when clearing your browser or switching devices',
+    backupReminderBtn: 'Got it, remind me later',
     // Savings Goals
     totalSaved: 'Total Saved', autoWeeklySavings: 'Weekly Auto-Save',
     thisWeekVarIncome: 'Variable Income This Week (saved)', thisWeekSaved: 'Saved This Week',
@@ -135,7 +143,7 @@ const I18N = {
     stillNeeded: 'Still needed', goalComplete: 'Goal reached!',
     weeksToGo: 'weeks to go', monthsToGo: 'months to go', yearsToGo: 'years to go',
     setWeeklyBudgetFirst: 'Set fixed expenses to estimate timeline',
-    autoAccumulateLabel: 'Auto-accumulate actual savings', autoAccumulateSub: 'Weekly target + whatever you didn\'t spend',
+    autoAccumulateLabel: 'Auto-accumulate actual savings', autoAccumulateSub: 'Weekly target + whatever you didn\'t spend (only one goal can be on at a time — turning this on turns the others off)',
     goalNamePlaceholder: 'Goal name',
     confirmDeleteGoal: 'Delete this savings goal?',
     depositSavingsLabel: '💰 Deposit to savings', alreadySweptNote: '💰 Already deposited to savings this week',
@@ -177,14 +185,23 @@ function t(key) {
 }
 
 // ── Safe localStorage wrapper ──
+// storageAvailable starts true and is flipped to false the moment ANY read/write fails (quota
+// exceeded, private browsing, storage disabled, etc.) — not just at load. Every failure also
+// triggers a visible banner (see showStorageWarningBanner below) so the user finds out their data
+// isn't being saved immediately, instead of silently losing it until they notice data missing
+// after a reload.
 let storageAvailable = true;
 function safeGet(key, fallback) {
   try { const v = localStorage.getItem(key); return v === null ? fallback : v; }
-  catch (e) { storageAvailable = false; return fallback; }
+  catch (e) { markStorageUnavailable(); return fallback; }
 }
 function safeSet(key, value) {
   try { localStorage.setItem(key, value); }
-  catch (e) { storageAvailable = false; }
+  catch (e) { markStorageUnavailable(); }
+}
+function markStorageUnavailable() {
+  storageAvailable = false;
+  if (typeof showStorageWarningBanner === 'function') showStorageWarningBanner();
 }
 
 // Escape user-entered text before inserting into innerHTML (description, bill names, etc.)
@@ -199,6 +216,33 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+// Shared accessibility wiring for the custom dialogs below (they replace native alert/confirm,
+// which can't be styled, but native dialogs come with focus handling, Escape-to-close and
+// screen-reader semantics for free — this restores those: role/aria-modal so assistive tech
+// announces it as a dialog, focus moved onto it on open and restored to whatever had focus before
+// on close, Tab/Shift+Tab kept cycling within the dialog's own buttons instead of escaping to the
+// page behind it, and Escape triggers the same thing clicking outside does.
+function trapDialogFocus(box, onEscape) {
+  const previouslyFocused = document.activeElement;
+  const focusables = () => Array.from(box.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'));
+  const first = focusables()[0];
+  if (first) first.focus();
+  function keyHandler(e) {
+    if (e.key === 'Escape') { e.preventDefault(); onEscape(); return; }
+    if (e.key !== 'Tab') return;
+    const els = focusables();
+    if (!els.length) return;
+    const firstEl = els[0], lastEl = els[els.length-1];
+    if (e.shiftKey && document.activeElement === firstEl) { e.preventDefault(); lastEl.focus(); }
+    else if (!e.shiftKey && document.activeElement === lastEl) { e.preventDefault(); firstEl.focus(); }
+  }
+  document.addEventListener('keydown', keyHandler);
+  return () => {
+    document.removeEventListener('keydown', keyHandler);
+    if (previouslyFocused && typeof previouslyFocused.focus === 'function') previouslyFocused.focus();
+  };
+}
+
 // Custom themed alert — single-button version, replaces native alert()
 function alertDialog(message) {
   return new Promise(resolve => {
@@ -206,18 +250,19 @@ function alertDialog(message) {
     const overlay = document.createElement('div');
     overlay.className = 'confirm-overlay';
     overlay.innerHTML = `
-      <div class="confirm-box">
-        <div class="confirm-message"></div>
+      <div class="confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="dialog-message-text">
+        <div class="confirm-message" id="dialog-message-text"></div>
         <div class="confirm-actions">
           <button class="confirm-btn confirm-btn-danger" data-action="ok" style="flex:1"></button>
         </div>
       </div>`;
     overlay.querySelector('.confirm-message').textContent = message;
     overlay.querySelector('[data-action="ok"]').textContent = t('okBtn');
-    function cleanup() { overlay.remove(); resolve(); }
+    document.body.appendChild(overlay); // append before trapping focus — focus() is a no-op on a detached element
+    const untrap = trapDialogFocus(overlay.querySelector('.confirm-box'), cleanup);
+    function cleanup() { untrap(); overlay.remove(); resolve(); }
     overlay.querySelector('[data-action="ok"]').onclick = cleanup;
     overlay.onclick = (e) => { if (e.target === overlay) cleanup(); };
-    document.body.appendChild(overlay);
   });
 }
 
@@ -229,8 +274,8 @@ function confirmDialog(message) {
     const overlay = document.createElement('div');
     overlay.className = 'confirm-overlay';
     overlay.innerHTML = `
-      <div class="confirm-box">
-        <div class="confirm-message"></div>
+      <div class="confirm-box" role="dialog" aria-modal="true" aria-labelledby="dialog-message-text">
+        <div class="confirm-message" id="dialog-message-text"></div>
         <div class="confirm-actions">
           <button class="confirm-btn confirm-btn-cancel" data-action="cancel"></button>
           <button class="confirm-btn confirm-btn-danger" data-action="ok"></button>
@@ -240,12 +285,12 @@ function confirmDialog(message) {
     overlay.querySelector('[data-action="cancel"]').textContent = t('cancelBtn');
     overlay.querySelector('[data-action="ok"]').textContent = t('confirmBtn');
 
-    function cleanup(result) { overlay.remove(); resolve(result); }
+    document.body.appendChild(overlay); // append before trapping focus — focus() is a no-op on a detached element
+    const untrap = trapDialogFocus(overlay.querySelector('.confirm-box'), () => cleanup(false));
+    function cleanup(result) { untrap(); overlay.remove(); resolve(result); }
     overlay.querySelector('[data-action="cancel"]').onclick = () => cleanup(false);
     overlay.querySelector('[data-action="ok"]').onclick = () => cleanup(true);
     overlay.onclick = (e) => { if (e.target === overlay) cleanup(false); }; // click outside = cancel
-
-    document.body.appendChild(overlay);
   });
 }
 
@@ -302,6 +347,7 @@ const DEFAULT_INCOME_SOURCES = [];
 const DEFAULT_SETTINGS = { savingsTarget:0, bills:DEFAULT_BILLS, incomeSources:DEFAULT_INCOME_SOURCES, savingsAdjustment:0 };
 
 let currentWeekOffset = 0;
+let editingEntryId = null; // non-null while the add-box form is editing an existing entry instead of adding a new one
 let entries  = [];
 let settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
 
@@ -309,6 +355,26 @@ try {
   entries = JSON.parse(safeGet('budget_entries', '[]'));
   if (!Array.isArray(entries)) entries = [];
 } catch (e) { entries = []; }
+
+// ── Week-keyed index over `entries` ──
+// getCarryoverBalance()/getAutoAccumulatedSavings() call getWeekEntries() once per week for up to
+// ~104-208 weeks on every render; without this, each of those calls did a full linear scan of the
+// ENTIRE entries array (O(weeks × entries)) — fine for a few months of data, but it scales badly
+// as years of history pile up. Rebuilt whenever `entries` is mutated (the two mutation sites,
+// addEntry()/deleteEntry(), both go through saveEntries() below), so it's always in sync.
+let entriesByWeekKey = {};
+function rebuildEntriesIndex() {
+  entriesByWeekKey = {};
+  entries.forEach(e => {
+    const d = new Date(e.date + 'T00:00:00');
+    if (isNaN(d)) return; // corrupted date from a bad import — simply excluded from the index, as it would never match any week's range anyway
+    const monday = new Date(d);
+    monday.setDate(d.getDate() - ((d.getDay()+6)%7));
+    const wk = toLocalDateStr(monday);
+    (entriesByWeekKey[wk] = entriesByWeekKey[wk] || []).push(e);
+  });
+}
+rebuildEntriesIndex();
 
 try {
   const stored = JSON.parse(safeGet('budget_settings', 'null'));
@@ -507,6 +573,18 @@ try {
   const storedGoals = JSON.parse(safeGet('budget_goals', '[]'));
   if (Array.isArray(storedGoals)) goals = storedGoals;
 } catch (e) { goals = []; }
+// Only one goal can auto-accumulate at a time: autoAccumulate ties a goal's "saved" figure to the
+// SAME SINGLE accumulated-savings pool (getAutoAccumulatedSavings()), not a value that can be
+// split or duplicated — two goals both flagged true would each separately show the ENTIRE pool as
+// their own progress, double-counting the same money. Normalize on load in case data predates this
+// rule (e.g. an older export, or a bug) left more than one goal flagged.
+(function enforceSingleAutoAccumulateGoal() {
+  let seenOne = false;
+  goals.forEach(g => {
+    if (!g.autoAccumulate) return;
+    if (seenOne) g.autoAccumulate = false; else seenOne = true;
+  });
+})();
 function saveGoals() { safeSet('budget_goals', JSON.stringify(goals)); }
 
 // ── Net Worth: Assets & Liabilities ──
@@ -650,8 +728,7 @@ function isoDisplayAU(iso) {
 }
 
 function getWeekEntries(offset) {
-  const {monday,sunday} = getWeekDates(offset);
-  return entries.filter(e => { const d=new Date(e.date+'T00:00:00'); return d>=monday&&d<=sunday; });
+  return entriesByWeekKey[weekKey(offset)] || [];
 }
 function getWeekSpent(offset)  { return getWeekEntries(offset).reduce((s,e)=>s+e.amt,0); } // ALL categories count toward the weekly budget
 
@@ -734,13 +811,11 @@ function handleConfirmSurplusDeposit() {
   if (val > remain + 0.001) { alertDialog(t('depositExceedsAvailable')); return; }
   confirmSurplusDeposit(currentWeekOffset, val);
 }
-function getTotalSpent(offset) { return getWeekEntries(offset).reduce((s,e)=>s+e.amt,0); } // kept as alias for monthly view compatibility
-
 function saveSettings() {
   settings.savingsTarget = parseFloat(document.getElementById('savings-target-inp').value) || 0;
   safeSet('budget_settings', JSON.stringify(settings));
 }
-function saveEntries() { safeSet('budget_entries', JSON.stringify(entries)); }
+function saveEntries() { safeSet('budget_entries', JSON.stringify(entries)); rebuildEntriesIndex(); }
 
 // ═══════════════════════════════════════
 //  I18N APPLY — updates all static text in DOM
@@ -809,6 +884,52 @@ function exportData() {
   a.click();
   document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+  // Record when the user last backed up, so checkBackupReminder() can nudge them if it's been a
+  // while — not an app-content key, so deliberately excluded from DATA_KEYS/import.
+  safeSet('budget_last_export_at', new Date().toISOString());
+  const existingReminder = document.getElementById('backup-reminder-banner');
+  if (existingReminder) existingReminder.remove(); // they just backed up — no need to keep nagging
+}
+
+// ── Backup reminder ──
+// The app has no automatic/scheduled backup — export is a manual button the user has to remember
+// to click, and the app's own help text warns data is lost if the browser is cleared or the device
+// is switched. Nudge (not nag): only after a real stretch of time with no export, and silenced for
+// a week after being dismissed once.
+const BACKUP_REMINDER_AFTER_DAYS = 30;
+const BACKUP_REMINDER_SNOOZE_DAYS = 7;
+function hasMeaningfulData() {
+  return entries.length > 0 || goals.length > 0 || assets.length > 0 || liabilities.length > 0 ||
+    Object.keys(extraDeposits).length > 0;
+}
+function checkBackupReminder() {
+  if (!hasMeaningfulData()) return;
+  const DAY = 24*60*60*1000;
+  const now = Date.now();
+  const lastDismiss = safeGet('budget_backup_reminder_dismissed_at', null);
+  if (lastDismiss && (now - new Date(lastDismiss).getTime()) < BACKUP_REMINDER_SNOOZE_DAYS*DAY) return;
+  const lastExport = safeGet('budget_last_export_at', null);
+  const daysSinceExport = lastExport ? (now - new Date(lastExport).getTime())/DAY : Infinity;
+  if (daysSinceExport >= BACKUP_REMINDER_AFTER_DAYS) showBackupReminderBanner();
+}
+function showBackupReminderBanner() {
+  if (document.getElementById('storage-warning-banner')) return; // the data-loss warning takes priority
+  if (document.getElementById('update-banner')) return; // don't stack with the update-available banner
+  if (document.getElementById('backup-reminder-banner')) return; // already showing
+  const banner = document.createElement('div');
+  banner.id = 'backup-reminder-banner';
+  banner.className = 'update-banner backup-reminder-banner';
+  banner.innerHTML = `
+    <span></span>
+    <button class="update-banner-btn"></button>`;
+  banner.querySelector('span').textContent = t('backupReminderText');
+  banner.querySelector('.update-banner-btn').textContent = t('backupReminderBtn');
+  banner.querySelector('.update-banner-btn').onclick = () => {
+    safeSet('budget_backup_reminder_dismissed_at', new Date().toISOString());
+    banner.remove();
+  };
+  document.body.appendChild(banner);
 }
 
 // Imported backup files are untrusted input: every id gets interpolated unescaped into
@@ -819,33 +940,48 @@ function sanitizeImportedId(id, prefix) {
   const cleaned = (typeof id === 'string' ? id : String(id ?? '')).replace(/[^A-Za-z0-9_.-]/g, '');
   return cleaned || (prefix + Date.now().toString(36) + Math.random().toString(36).slice(2,7));
 }
-function sanitizeIdsInArray(arr, prefix) {
+// Amount-like fields (amt, targetAmt, savedAmt, ...) are rendered unescaped into HTML
+// attributes too, e.g. `value="${b.amt}"` — a crafted string like `"><img src=x onerror=...>`
+// in place of a number would break out of the attribute (stored XSS) exactly like an
+// unsanitized id would. Force every such field to a real number before it ever reaches
+// localStorage/render.
+function sanitizeNumericFields(item, fields) {
+  if (!item || typeof item !== 'object') return;
+  fields.forEach(f => { if (f in item) item[f] = Number(item[f]) || 0; });
+}
+function sanitizeIdsInArray(arr, prefix, numericFields) {
   if (!Array.isArray(arr)) return;
-  arr.forEach(item => { if (item && typeof item === 'object') item.id = sanitizeImportedId(item.id, prefix); });
+  arr.forEach(item => {
+    if (!item || typeof item !== 'object') return;
+    item.id = sanitizeImportedId(item.id, prefix);
+    if (numericFields) sanitizeNumericFields(item, numericFields);
+  });
 }
 function sanitizeImportedData(data) {
   const parseKey = (k) => { try { return JSON.parse(data[k]); } catch (e) { return undefined; } };
   if (typeof data.budget_entries === 'string') {
     const arr = parseKey('budget_entries');
-    if (Array.isArray(arr)) { sanitizeIdsInArray(arr, 'e_'); data.budget_entries = JSON.stringify(arr); }
+    if (Array.isArray(arr)) { sanitizeIdsInArray(arr, 'e_', ['amt']); data.budget_entries = JSON.stringify(arr); }
   }
   if (typeof data.budget_settings === 'string') {
     const obj = parseKey('budget_settings');
     if (obj && typeof obj === 'object') {
-      sanitizeIdsInArray(obj.bills, 'b_');
-      sanitizeIdsInArray(obj.incomeSources, 'i_');
+      sanitizeIdsInArray(obj.bills, 'b_', ['amt']);
+      sanitizeIdsInArray(obj.incomeSources, 'i_', ['amt']);
+      if ('savingsTarget' in obj) obj.savingsTarget = Number(obj.savingsTarget) || 0;
+      if ('savingsAdjustment' in obj) obj.savingsAdjustment = Number(obj.savingsAdjustment) || 0;
       data.budget_settings = JSON.stringify(obj);
     }
   }
   if (typeof data.budget_goals === 'string') {
     const arr = parseKey('budget_goals');
-    if (Array.isArray(arr)) { sanitizeIdsInArray(arr, 'g_'); data.budget_goals = JSON.stringify(arr); }
+    if (Array.isArray(arr)) { sanitizeIdsInArray(arr, 'g_', ['targetAmt','savedAmt']); data.budget_goals = JSON.stringify(arr); }
   }
   if (typeof data.budget_networth === 'string') {
     const obj = parseKey('budget_networth');
     if (obj && typeof obj === 'object') {
-      sanitizeIdsInArray(obj.assets, 'a_');
-      sanitizeIdsInArray(obj.liabilities, 'l_');
+      sanitizeIdsInArray(obj.assets, 'a_', ['amt']);
+      sanitizeIdsInArray(obj.liabilities, 'l_', ['amt']);
       data.budget_networth = JSON.stringify(obj);
     }
   }
@@ -853,7 +989,7 @@ function sanitizeImportedData(data) {
     if (typeof data[k] !== 'string') return;
     const dict = parseKey(k);
     if (dict && typeof dict === 'object') {
-      Object.keys(dict).forEach(wk => sanitizeIdsInArray(dict[wk], 'x_'));
+      Object.keys(dict).forEach(wk => sanitizeIdsInArray(dict[wk], 'x_', ['amt']));
       data[k] = JSON.stringify(dict);
     }
   });
@@ -893,8 +1029,8 @@ function openDataMenu() {
   const overlay = document.createElement('div');
   overlay.className = 'confirm-overlay';
   overlay.innerHTML = `
-    <div class="confirm-box">
-      <div class="confirm-message" style="font-weight:600">${t('dataMenuTitle')}</div>
+    <div class="confirm-box" role="dialog" aria-modal="true" aria-labelledby="dm-title">
+      <div class="confirm-message" id="dm-title" style="font-weight:600">${t('dataMenuTitle')}</div>
       <div style="font-size:12px;color:var(--muted);margin:6px 0 14px">${t('dataMenuNote')}</div>
       <div style="display:flex;flex-direction:column;gap:8px">
         <button class="confirm-btn confirm-btn-danger" id="dm-export">⬇️ ${t('exportBtn')}</button>
@@ -903,8 +1039,9 @@ function openDataMenu() {
       </div>
       <input type="file" id="dm-file" accept="application/json,.json" style="display:none" />
     </div>`;
-  document.body.appendChild(overlay);
-  const close = () => overlay.remove();
+  document.body.appendChild(overlay); // append before trapping focus — focus() is a no-op on a detached element
+  const untrap = trapDialogFocus(overlay.querySelector('.confirm-box'), close);
+  function close() { untrap(); overlay.remove(); }
   overlay.querySelector('#dm-export').onclick = () => { close(); exportData(); };
   overlay.querySelector('#dm-import').onclick = () => overlay.querySelector('#dm-file').click();
   overlay.querySelector('#dm-cancel').onclick = close;
@@ -1279,15 +1416,39 @@ function renderEntries() {
       <span class="e-desc">${escapeHtml(e.desc) || t('noDescription')}</span>
       <span class="e-cat-badge">${catName(e.cat)}</span>
       <span class="e-amt">-${fmt(e.amt)}</span>
+      <button class="e-edit" onclick="startEditEntry('${e.id}')">✏️</button>
       <button class="e-del" onclick="deleteEntry('${e.id}')">✕</button>
     </div>`).join('');
 }
 
-// ── Render: month ──
+// ── Render: month (paginated 5-week window) ──
+// monthPageOffset is the OFFSET OF THE NEWEST week shown in the current page (0 = this week).
+// Previously this was hardcoded to always show weeks 0..-4 with no way to see anything older —
+// changeMonthPage() below lets you page back/forward 5 weeks at a time instead.
+let monthPageOffset = 0;
+function changeMonthPage(delta) {
+  const minOffset = Math.min(getEarliestEntryOffset(), -4); // earliest page still reaches the first real week
+  const next = Math.min(0, monthPageOffset + delta * 5);
+  monthPageOffset = Math.max(minOffset, next);
+  renderMonth();
+}
 function renderMonth() {
   const list = document.getElementById('month-list');
+  const rangeEl = document.getElementById('month-range-label');
+  if (rangeEl) {
+    const newest = getWeekDates(monthPageOffset).monday;
+    const oldest = getWeekDates(monthPageOffset - 4).monday;
+    rangeEl.textContent = `${fmtDateShortAU(oldest)} – ${fmtDateShortAU(newest)}`;
+  }
+  const prevBtn = document.getElementById('month-prev-btn');
+  const nextBtn = document.getElementById('month-next-btn');
+  if (nextBtn) nextBtn.disabled = monthPageOffset >= 0;
+  if (prevBtn) {
+    const minOffset = Math.min(getEarliestEntryOffset(), -4);
+    prevBtn.disabled = monthPageOffset <= minOffset;
+  }
   let html = '';
-  for (let i=0;i>=-4;i--) {
+  for (let i=monthPageOffset;i>=monthPageOffset-4;i--) {
     const {monday,sunday} = getWeekDates(i);
     const spent      = getWeekSpent(i);
     const spendLimit = weeklySpendingLimit(i); // per-week limit incl. that week's subsidy
@@ -1417,18 +1578,63 @@ function addEntry() {
   const cat  = document.getElementById('inp-cat').value;
   if (!amt || amt<=0 || !date) { alertDialog(t('fillAmtDate')); return; }
   if (amt > 1000000) { alertDialog(t('amountTooLarge')); return; }
-  // Date.now() + random suffix avoids any (extremely unlikely) id collision on rapid double-clicks
-  const id = Date.now().toString(36) + Math.random().toString(36).slice(2,6);
-  entries.push({ id, desc, amt, date, cat });
+  if (editingEntryId) {
+    const existing = entries.find(e => e.id === editingEntryId);
+    // Entry may have been deleted (e.g. in another tab) while mid-edit — fall back to adding new.
+    if (existing) { existing.desc = desc; existing.amt = amt; existing.date = date; existing.cat = cat; }
+    else { entries.push({ id: editingEntryId, desc, amt, date, cat }); }
+    editingEntryId = null;
+    setAddFormEditingMode(false);
+  } else {
+    // Date.now() + random suffix avoids any (extremely unlikely) id collision on rapid double-clicks
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+    entries.push({ id, desc, amt, date, cat });
+  }
   saveEntries();
   document.getElementById('inp-desc').value = '';
   document.getElementById('inp-amt').value  = '';
   renderAll();
 }
 
+// Populates the add-box form with an existing entry's values and switches it into "update"
+// mode, instead of opening a separate edit dialog — reuses the same form/validation as adding.
+function startEditEntry(id) {
+  const e = entries.find(x => x.id === id);
+  if (!e) return;
+  editingEntryId = id;
+  document.getElementById('inp-desc').value = e.desc || '';
+  document.getElementById('inp-amt').value  = e.amt;
+  document.getElementById('inp-date').value = e.date;
+  document.getElementById('inp-cat').value  = e.cat;
+  syncDateDisplay();
+  setAddFormEditingMode(true);
+  const descInp = document.getElementById('inp-desc');
+  descInp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  descInp.focus();
+}
+
+function cancelEditEntry() {
+  editingEntryId = null;
+  document.getElementById('inp-desc').value = '';
+  document.getElementById('inp-amt').value  = '';
+  setAddFormEditingMode(false);
+}
+
+function setAddFormEditingMode(editing) {
+  const box = document.getElementById('add-box');
+  const title = document.getElementById('add-title');
+  const btn = document.getElementById('add-entry-btn');
+  const cancelBtn = document.getElementById('cancel-edit-btn');
+  if (box) box.className = 'add-box' + (editing ? ' editing' : '');
+  if (title) title.textContent = editing ? t('editExpenseTitle') : t('addExpense');
+  if (btn) btn.textContent = editing ? t('updateEntryBtn') : t('addEntryBtn');
+  if (cancelBtn) cancelBtn.style.display = editing ? '' : 'none';
+}
+
 async function deleteEntry(id) {
   const ok = await confirmDialog(t('confirmDeleteEntry'));
   if (!ok) return;
+  if (editingEntryId === id) cancelEditEntry(); // was mid-edit on the entry just deleted
   entries = entries.filter(e=>e.id!==id);
   saveEntries(); renderAll();
 }
@@ -1636,6 +1842,11 @@ function updateGoal(id, field, value) {
   const g = goals.find(x => x.id === id);
   if (!g) return;
   g[field] = value;
+  if (field === 'autoAccumulate' && value === true) {
+    // Only one goal can auto-accumulate at a time (see enforceSingleAutoAccumulateGoal above) —
+    // turning this one on turns every other one off instead of letting them double-count.
+    goals.forEach(other => { if (other.id !== id) other.autoAccumulate = false; });
+  }
   saveGoals();
   // Partial re-render: just update summary bar and ETA without full re-render
   // (avoids losing focus mid-typing on text inputs)
@@ -1754,6 +1965,7 @@ function pickNwEmoji(id, type, spanEl) {
 
 const TAB_IDS = ['week','month','bills','goals','networth'];
 function switchTab(tab) {
+  if (tab !== 'week' && editingEntryId) cancelEditEntry(); // leaving the week tab mid-edit would leave stale form state
   TAB_IDS.forEach(t => document.getElementById('tab-'+t).style.display = t===tab?'':'none');
   document.querySelectorAll('.tab').forEach((el,i) => el.className='tab'+(TAB_IDS[i]===tab?' active':''));
   if (tab==='month')    renderMonth();
@@ -1762,7 +1974,10 @@ function switchTab(tab) {
   if (tab==='networth') renderNetworthTab();
 }
 
-function changeWeek(delta) { currentWeekOffset+=delta; renderAll(); }
+function changeWeek(delta) {
+  if (editingEntryId) cancelEditEntry(); // navigating away mid-edit would leave stale form state
+  currentWeekOffset+=delta; renderAll();
+}
 
 function renderAll() {
   renderWeekLabel(); renderSummary(); renderEntries(); renderMonth();
@@ -1797,10 +2012,42 @@ window.onload = () => {
 
   if (!storageAvailable) {
     console.warn('localStorage unavailable (private browsing?) — data will not persist.');
+    showStorageWarningBanner(); // banner already fired once during early init, but DOM wasn't ready yet then — show it now
+  } else {
+    checkBackupReminder();
   }
 
   registerServiceWorker();
+  setupCrossTabSync();
 };
+
+// ── Cross-tab sync ──
+// All app state lives in localStorage with no server, so two tabs/windows open on the same
+// origin silently drift apart: edit something in one, the other keeps showing stale data until
+// manually refreshed. The 'storage' event fires in every OTHER tab (never the one that made the
+// change) whenever one of our keys changes, so reload here to pick it up — the simplest correct
+// fix, reusing the exact same from-scratch init path importData() already relies on after a
+// restore, rather than hand-rolling a second way to repopulate every in-memory variable that could
+// drift out of sync with it over time.
+// Deferred (not reloaded immediately) while the user is actively typing/editing/has a dialog open,
+// so a change in another tab can't yank away an in-progress edit — applied on the next focusout.
+let pendingCrossTabSync = false;
+function setupCrossTabSync() {
+  window.addEventListener('storage', (e) => {
+    if (!e.key || !DATA_KEYS.includes(e.key)) return; // ignore unrelated keys (e.g. another app on the same host)
+    applyOrDeferCrossTabSync();
+  });
+  document.addEventListener('focusout', () => {
+    if (pendingCrossTabSync) { pendingCrossTabSync = false; location.reload(); }
+  });
+}
+function applyOrDeferCrossTabSync() {
+  const activeTag = document.activeElement && document.activeElement.tagName;
+  const isEditingField = activeTag === 'INPUT' || activeTag === 'SELECT' || activeTag === 'TEXTAREA';
+  const dialogOpen = !!document.querySelector('.confirm-overlay');
+  if (isEditingField || dialogOpen || editingEntryId) { pendingCrossTabSync = true; return; }
+  location.reload();
+}
 
 // ── PWA: Service Worker registration + update detection ──
 // This is what makes "Add to Home Screen" actually pick up new code after you push
@@ -1853,5 +2100,26 @@ function showUpdateBanner() {
       if (reg && reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
     });
   };
+  document.body.appendChild(banner);
+}
+
+// Visible warning shown the moment ANY localStorage read/write fails (see markStorageUnavailable
+// above) — e.g. private browsing, storage disabled, or quota exceeded. Previously this was only
+// ever logged to the console once at load, so a write failure mid-session (the far more likely
+// case — quota filling up after months of use) gave the user no indication at all that their data
+// had stopped being saved. Dismissible, but will reappear on the next failed write, since that
+// means the underlying problem is still happening.
+function showStorageWarningBanner() {
+  if (!document.body) return; // called before DOM ready — markStorageUnavailable's console.warn still fires
+  if (document.getElementById('storage-warning-banner')) return; // already showing
+  const banner = document.createElement('div');
+  banner.id = 'storage-warning-banner';
+  banner.className = 'update-banner storage-warning-banner';
+  banner.innerHTML = `
+    <span></span>
+    <button class="update-banner-btn"></button>`;
+  banner.querySelector('span').textContent = t('storageUnavailableWarning');
+  banner.querySelector('.update-banner-btn').textContent = t('storageWarningDismiss');
+  banner.querySelector('.update-banner-btn').onclick = () => banner.remove();
   document.body.appendChild(banner);
 }
