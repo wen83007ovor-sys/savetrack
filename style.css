@@ -289,10 +289,28 @@
   .e-desc { flex: 1; font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .e-cat-badge { font-size: 10px; background: var(--surface); border-radius: 4px; padding: 2px 5px; color: var(--muted); white-space: nowrap; flex-shrink: 0; }
   .e-amt { font-size: 14px; font-weight: 600; color: var(--red); white-space: nowrap; flex-shrink: 0; }
-  .e-del { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 16px; padding: 4px; flex-shrink: 0; -webkit-tap-highlight-color: transparent; }
+  .e-edit, .e-del { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 15px; padding: 4px; flex-shrink: 0; -webkit-tap-highlight-color: transparent; }
   .empty-state { text-align: center; color: var(--muted); padding: 30px 0; font-size: 14px; }
 
+  .add-box.editing { border-color: var(--accent); }
+  .btn-cancel-edit {
+    background: none; border: 1px solid var(--border); color: var(--muted);
+    border-radius: 8px; padding: 9px; cursor: pointer; margin-top: 8px;
+    font-family: var(--font); font-size: 13px; width: 100%; -webkit-tap-highlight-color: transparent;
+  }
+
   /* ── Monthly ── */
+  .month-nav {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    margin-bottom: 12px;
+  }
+  .month-nav button {
+    background: var(--card); border: 1px solid var(--border);
+    color: var(--text); border-radius: 6px; padding: 5px 12px;
+    cursor: pointer; font-size: 15px; -webkit-tap-highlight-color: transparent;
+  }
+  .month-nav button:disabled { opacity: .35; cursor: default; }
+  #month-range-label { font-size: 12px; color: var(--muted); }
   .month-week {
     background: var(--card); border: 1px solid var(--border);
     border-radius: 10px; padding: 12px; margin-bottom: 8px;
@@ -623,6 +641,15 @@
     font-size: 13px; cursor: pointer; flex-shrink: 0;
     font-family: var(--font); -webkit-tap-highlight-color: transparent;
   }
+  .storage-warning-banner {
+    background: var(--red); z-index: 600; top: 12px; bottom: auto;
+  }
+  .storage-warning-banner .update-banner-btn { color: var(--red); }
+
+  .backup-reminder-banner {
+    background: var(--card); border: 1px solid var(--border); color: var(--text);
+  }
+  .backup-reminder-banner .update-banner-btn { background: var(--accent); color: #fff; }
 
   .confirm-overlay {
     position: fixed; inset: 0; background: rgba(0,0,0,.5);
