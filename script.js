@@ -175,7 +175,7 @@ const I18N = {
 };
 
 let currentLang = 'zh-Hant';
-let currentTheme = 'dark';
+let currentTheme = 'light';
 
 function t(key) {
   const dict = I18N[currentLang];
@@ -295,7 +295,7 @@ function confirmDialog(message) {
 }
 
 // ── Data ──
-const CAT_COLORS = { food:'#6c8eff', transport:'#34d399', kids:'#a78bfa', health:'#fbbf24', misc:'#7b82a8' };
+const CAT_COLORS = { food:'#ff6b9d', transport:'#9b7bff', kids:'#ffa552', health:'#3ecf9b', misc:'#a393a8' };
 
 function catName(cat) {
   const map = { food:'catFood', transport:'catTransport', kids:'catKids', health:'catHealth', misc:'catMisc' };
@@ -1412,9 +1412,9 @@ function renderEntries() {
   list.innerHTML = sorted.map(e=>`
     <div class="entry-item">
       <span class="e-date">${isoDisplayAU(e.date)}</span>
-      <span class="e-cat-dot" style="background:${CAT_COLORS[e.cat]||'#7b82a8'}"></span>
+      <span class="e-cat-dot" style="background:${CAT_COLORS[e.cat]||'#a393a8'}"></span>
       <span class="e-desc">${escapeHtml(e.desc) || t('noDescription')}</span>
-      <span class="e-cat-badge">${catName(e.cat)}</span>
+      <span class="e-cat-badge" style="background:${CAT_COLORS[e.cat]||'#a393a8'}22;color:${CAT_COLORS[e.cat]||'#a393a8'}">${catName(e.cat)}</span>
       <span class="e-amt">-${fmt(e.amt)}</span>
       <button class="e-edit" onclick="startEditEntry('${e.id}')">✏️</button>
       <button class="e-del" onclick="deleteEntry('${e.id}')">✕</button>
