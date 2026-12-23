@@ -85,7 +85,7 @@ const I18N = {
     freqWeekly: '每週', freqFortnightly: '每兩週', freqMonthly: '每月',
     freqBimonthly: '每兩個月', freqQuarterly: '每季', freqYearly: '每年',
     langLabel: 'EN', themeLight: '☀️', themeDark: '🌙',
-    logoText1: '省', logoText2: '錢', logoText3: '計劃',
+    logoText1: '記', logoText2: '帳', logoText3: '本',
   },
   'en': {
     foodBudgetLabel: 'Spending Limit', perWeekAvailable: 'per week',
