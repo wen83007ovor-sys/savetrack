@@ -1,4 +1,4 @@
-// Service Worker for 省錢計劃 (Budget Tracker)
+// Service Worker for 記帳本 (Budget Tracker)
 //
 // Strategy: "Network-first, cache as fallback"
 // - Every time the app opens, it tries to fetch the LATEST version from the network first.
@@ -10,7 +10,7 @@
 // this as a "new" service worker (this also helps during debugging). It is not
 // strictly required for normal updates to work, since network-first always tries
 // fresh content first — but bumping it cleans out old cache entries.
-const CACHE_VERSION = 'v13';
+const CACHE_VERSION = 'v14';
 const CACHE_NAME = `budget-tracker-${CACHE_VERSION}`;
 
 const CORE_ASSETS = [

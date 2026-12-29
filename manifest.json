@@ -1,6 +1,6 @@
 {
-  "name": "省錢計劃 · 記帳本",
-  "short_name": "省錢計劃",
+  "name": "記帳本",
+  "short_name": "記帳本",
   "description": "澳洲家庭週預算記帳工具",
   "start_url": "./index.html",
   "scope": "./",
