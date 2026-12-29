@@ -65,6 +65,7 @@ const I18N = {
     confirmDepositBtn: '確認存入',
     invalidDepositAmt: '請輸入大於 0 的金額', depositExceedsAvailable: '金額不可超過目前剩餘',
     savingsAdjustmentLabel: '⚖️ 手動校正', savingsAdjustmentNote: '銀行餘額對不起來時，可以在這裡輸入正負金額微調，不用補記每一筆沒追蹤到的支出',
+    confirmAdjustmentBtn: '確認校正',
     // Net worth (Assets & Liabilities)
     tabNetworth: '資產負債',
     totalAssets: '總資產', totalLiabilities: '總負債', netWorthLabel: '實際身家',
@@ -150,6 +151,7 @@ const I18N = {
     confirmDepositBtn: 'Confirm deposit',
     invalidDepositAmt: 'Enter an amount greater than 0', depositExceedsAvailable: 'Amount can\'t exceed the current remaining balance',
     savingsAdjustmentLabel: '⚖️ Manual adjustment', savingsAdjustmentNote: 'If the total doesn\'t match your bank balance, nudge it here with a +/- amount instead of logging every untracked transaction',
+    confirmAdjustmentBtn: 'Confirm adjustment',
     // Net worth (Assets & Liabilities)
     tabNetworth: 'Net Worth',
     totalAssets: 'Total Assets', totalLiabilities: 'Total Liabilities', netWorthLabel: 'Net Worth',
@@ -1822,17 +1824,27 @@ function renderGoalsTab() {
 // Manual one-off calibration (see settings.savingsAdjustment) — nudges the accumulated-savings
 // total to match reality (e.g. a bill paid as a lump sum, untracked cash spending) without having
 // to log every missing transaction.
-function updateSavingsAdjustment(value) {
-  const magnitude = Math.abs(parseFloat(value) || 0);
+// Deliberately NOT applied on change/blur: this number quietly shifts every "累積已存" figure in
+// the app, so an accidental edit (stray tap, scroll-wheel on the number input, etc.) must stay a
+// no-op draft until the person explicitly presses the confirm button below.
+function confirmSavingsAdjustment() {
+  const adjInp = document.getElementById('savings-adjustment-inp');
+  const magnitude = Math.abs(parseFloat(adjInp ? adjInp.value : 0) || 0);
   settings.savingsAdjustment = saAdjSign * magnitude;
   safeSet('budget_settings', JSON.stringify(settings));
   renderGoalsTab();
 }
 
+// Only flips the sign of the still-unconfirmed draft — must NOT call renderGoalsTab(), which
+// would re-sync the input from the last CONFIRMED settings.savingsAdjustment and wipe out
+// whatever magnitude the person already typed before they got to pressing confirm.
 function toggleSavingsAdjustmentSign() {
   saAdjSign = saAdjSign < 0 ? 1 : -1;
-  const adjInp = document.getElementById('savings-adjustment-inp');
-  updateSavingsAdjustment(adjInp ? adjInp.value : 0);
+  const adjSignBtn = document.getElementById('sa-sign-btn');
+  if (adjSignBtn) {
+    adjSignBtn.textContent = saAdjSign < 0 ? '−' : '+';
+    adjSignBtn.classList.toggle('negative', saAdjSign < 0);
+  }
 }
 
 function addGoal() {
