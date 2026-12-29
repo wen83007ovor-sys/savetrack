@@ -403,6 +403,11 @@ try {
   }
 } catch (e) { /* keep defaults */ }
 
+// Mobile numeric keypads (inputmode="decimal"/"numeric") don't offer a minus-sign key on
+// Android or iOS, so a plain <input type="number"> can never have a negative value typed into
+// it on a phone — the savings-adjustment input needs a separate +/− toggle button instead.
+let saAdjSign = (settings.savingsAdjustment || 0) < 0 ? -1 : 1;
+
 // ── Extra deposits (unified system: subsidies + variable income) ──
 // Stored per-week: { weekKey: [ {id, desc, amt, spread, toSavings}, ... ] }
 //   spread=true   → amount is halved across this week + next week (for fortnightly payments)
@@ -1666,7 +1671,11 @@ function getAutoAccumulatedSavings() {
   }
 
   let accumulated = 0;
-  for (let w = -104; w <= 0; w++) {
+  // Walk back to the actual earliest logged entry (same bound getCarryoverBalance() uses) rather
+  // than a fixed window — a hardcoded 2-year cap here used to silently drop any entry older than
+  // that from the total, understating savings for anyone with longer history.
+  const earliestOffset = getEarliestEntryOffset();
+  for (let w = earliestOffset; w <= 0; w++) {
     const weekEntries = getWeekEntries(w);
     if (weekEntries.length === 0) continue; // only weeks with actual spending logged
     const spent      = weekEntries.reduce((s,e)=>s+e.amt, 0);
@@ -1711,7 +1720,12 @@ function renderGoalsTab() {
   totalEl.className = 'goals-summary-value ' + (autoTotal >= 0 ? 'c-green' : 'c-red');
 
   const adjInp = document.getElementById('savings-adjustment-inp');
-  if (adjInp && document.activeElement !== adjInp) adjInp.value = settings.savingsAdjustment || 0;
+  if (adjInp && document.activeElement !== adjInp) adjInp.value = Math.abs(settings.savingsAdjustment || 0);
+  const adjSignBtn = document.getElementById('sa-sign-btn');
+  if (adjSignBtn) {
+    adjSignBtn.textContent = saAdjSign < 0 ? '−' : '+';
+    adjSignBtn.classList.toggle('negative', saAdjSign < 0);
+  }
 
   const list = document.getElementById('goals-list');
   if (!goals.length) {
@@ -1809,9 +1823,16 @@ function renderGoalsTab() {
 // total to match reality (e.g. a bill paid as a lump sum, untracked cash spending) without having
 // to log every missing transaction.
 function updateSavingsAdjustment(value) {
-  settings.savingsAdjustment = parseFloat(value) || 0;
+  const magnitude = Math.abs(parseFloat(value) || 0);
+  settings.savingsAdjustment = saAdjSign * magnitude;
   safeSet('budget_settings', JSON.stringify(settings));
   renderGoalsTab();
+}
+
+function toggleSavingsAdjustmentSign() {
+  saAdjSign = saAdjSign < 0 ? 1 : -1;
+  const adjInp = document.getElementById('savings-adjustment-inp');
+  updateSavingsAdjustment(adjInp ? adjInp.value : 0);
 }
 
 function addGoal() {
