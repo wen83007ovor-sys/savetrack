@@ -228,9 +228,9 @@
       <div class="sa-label"><span data-i18n="savingsAdjustmentLabel">⚖️ 手動校正</span></div>
       <div class="sa-input-row">
         <button type="button" class="sa-sign-btn" id="sa-sign-btn" onclick="toggleSavingsAdjustmentSign()">+</button>
-        <input type="number" inputmode="decimal" step="1" min="0" id="savings-adjustment-inp" class="sa-input"
-               onchange="updateSavingsAdjustment(this.value)" onblur="updateSavingsAdjustment(this.value)" />
+        <input type="number" inputmode="decimal" step="1" min="0" id="savings-adjustment-inp" class="sa-input" />
       </div>
+      <button class="sa-confirm-btn" onclick="confirmSavingsAdjustment()" data-i18n="confirmAdjustmentBtn">確認校正</button>
       <div class="sa-note" data-i18n="savingsAdjustmentNote">銀行餘額對不起來時，可以在這裡輸入正負金額微調，不用補記每一筆沒追蹤到的支出</div>
     </div>
 
